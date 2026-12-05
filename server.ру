@@ -1,0 +1,54 @@
+from flask import Flask, request, jsonify
+import requests, json, os
+
+app = Flask(__name__)
+
+API_KEY = "7HABP1R-KX5M9ZM-HZHH2Q6-EMTQ9Z1"     # <-- вставьте свой API-ключ между кавычками
+DB = "payments.json"
+
+def load():
+    return json.load(open(DB)) if os.path.exists(DB) else {}
+
+def save(d):
+    json.dump(d, open(DB, "w"))
+
+@app.route("/create-payment", methods=["POST"])
+def create_payment():
+    user_token = request.json["user_token"]
+    r = requests.post(
+        "https://api.nowpayments.io/v1/invoice",
+        headers={"x-api-key": API_KEY},
+        json={
+            "price_amount": 9,
+            "price_currency": "usd",
+            "order_id": user_token,
+            "order_description": "Smart Assistant",
+        },
+    ).json()
+    data = load()
+    data[r["id"]] = {"token": user_token, "status": "waiting"}
+    save(data)
+    return jsonify({"invoice_url": r["invoice_url"]})
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    p = request.get_json()
+    if p.get("payment_status") == "finished":
+        data = load()
+        if p["invoice_id"] in data:
+            data[p["invoice_id"]]["status"] = "paid"
+            data[p["invoice_id"]]["code"] = "ASS-" + p["payment_id"][:8]
+            save(data)
+    return "", 200
+
+@app.route("/check-payment", methods=["POST"])
+def check_payment():
+    token = request.json["user_token"]
+    data = load()
+    for rec in data.values():
+        if rec["token"] == token and rec["status"] == "paid":
+            return jsonify({"code": rec["code"]})
+    return jsonify({"code": ""})
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
