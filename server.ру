@@ -3,7 +3,7 @@ import requests, json, os
 
 app = Flask(__name__)
 
-API_KEY = "7HABP1R-KX5M9ZM-HZHH2Q6-EMTQ9Z1"     # <-- вставьте свой API-ключ между кавычками
+API_KEY = os.environ.get("API_KEY", "")
 DB = "payments.json"
 
 def load():
